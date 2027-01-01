@@ -61,15 +61,18 @@ jobs:
           test -n "$xcode"
           echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
           echo "XCODE_APP=$xcode" >> "$GITHUB_ENV"
-          brew install llvm lld mtools dtc cmake ninja pkgconf bison rustup zstd openssl@3 blacktop/tap/ipsw
-          if ! command -v unifdef >/dev/null; then
-            brew install unifdef
-            echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
-          fi
+          # The Intel macOS runner has no native bottles for several optional
+          # formulas (LLVM would build from source for hours). Only install what
+          # the kernel build needs and force binary bottles where available.
+          for formula in llvm lld dtc mtools unifdef zstd openssl@3; do
+            brew install --force-bottle "$formula" || brew install "$formula"
+          done
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
-          if [ -d "$(brew --prefix rustup)/bin" ]; then
-            echo "$(brew --prefix rustup)/bin" >> "$GITHUB_PATH"
-          fi
+          echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix dtc)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix mtools)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
 
       - name: Report toolchain
         run: |
