@@ -109,6 +109,9 @@ jobs:
           print('firmware hashes OK')
           PY
 
+      - name: Fetch QcomIris Linux reference sources
+        run: python3 "$UNIXNU_DEVICE/drivers/QcomIris/tools/fetch-sources.py"
+
       - name: Fetch dependencies
         working-directory: core
         env:
