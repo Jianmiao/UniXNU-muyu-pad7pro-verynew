@@ -89,14 +89,25 @@ jobs:
           curl -fsSL --retry 3 -o "$FW/muyu-gpu/gen71100_zap.mbn" https://raw.githubusercontent.com/Xiaomi-Pad-7-Pro-Resources/android_vendor_xiaomi_sm8635-common/lineage-24.0/proprietary/odm/firmware/gen71100_zap.mbn
           curl -fsSL --retry 3 -o "$FW/muyu-video/vpu30_2v.mbn" https://raw.githubusercontent.com/Xiaomi-Pad-7-Pro-Resources/android_vendor_xiaomi_sm8635-common/lineage-24.0/proprietary/odm/firmware/vpu30_2v.mbn
           curl -fsSL --retry 3 -o "$FW/novatek/novatek_nt36532_n81a_fw_csot.bin" https://raw.githubusercontent.com/map220v/nt36532e_win/603b0d2a8303ca95983bcf93be396a8c1a950d07/firmware/novatek_nt36532e_fw.bin
-          cd "$FW"
-          sha256sum -c <<'SUMS'
-          b6df660d109504dbea5a266910b037a33d893a11c6de52f524a5fd112008c401  muyu-gpu/gen71100_sqe.fw
-          435c7bac9a328b8a100df930b84b65b4d579e42be44785d0e60e3729291bb864  muyu-gpu/gen71100_gmu.bin
-          e645f798b270178fab1445cf791379fee648348ecec657dd24e8b030824c3946  muyu-gpu/gen71100_zap.mbn
-          f04346dddaf7c37cad14f7c5b5e34c43d7bbe9490641f16403fc3bea2361885a  muyu-video/vpu30_2v.mbn
-          358d7115e8be27926d57aaffbf2d0313edb810cc6b532869d17148fb00f918cd  novatek/novatek_nt36532_n81a_fw_csot.bin
-          SUMS
+          python3 - <<'PY'
+          import hashlib, os, sys
+          from pathlib import Path
+          fw = Path(os.environ['UNIXNU_DEVICE']) / '.cache/firmware'
+          expected = {
+              'muyu-gpu/gen71100_sqe.fw': 'b6df660d109504dbea5a266910b037a33d893a11c6de52f524a5fd112008c401',
+              'muyu-gpu/gen71100_gmu.bin': '435c7bac9a328b8a100df930b84b65b4d579e42be44785d0e60e3729291bb864',
+              'muyu-gpu/gen71100_zap.mbn': 'e645f798b270178fab1445cf791379fee648348ecec657dd24e8b030824c3946',
+              'muyu-video/vpu30_2v.mbn': 'f04346dddaf7c37cad14f7c5b5e34c43d7bbe9490641f16403fc3bea2361885a',
+              'novatek/novatek_nt36532_n81a_fw_csot.bin': '358d7115e8be27926d57aaffbf2d0313edb810cc6b532869d17148fb00f918cd',
+          }
+          for rel, want in expected.items():
+              data = (fw / rel).read_bytes()
+              got = hashlib.sha256(data).hexdigest()
+              print(rel, len(data), got)
+              if got != want:
+                  sys.exit(f'hash mismatch: {rel}')
+          print('firmware hashes OK')
+          PY
 
       - name: Fetch dependencies
         working-directory: core
