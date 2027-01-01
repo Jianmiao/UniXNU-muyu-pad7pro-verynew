@@ -78,3 +78,5 @@ struct nw_wifi_stats_like_stub { uint32_t stage, scans, frames, beacons, bss_see
 struct nw_wifi_stats_like_stub nw_wifi_stats;
 volatile uint64_t nw_wifi_where[4];
 void sheng_wifi_probe(void) {}
+/* QcomIris video probe objects are omitted from this bring-up build. */
+void uke_video_probe(void) {}
