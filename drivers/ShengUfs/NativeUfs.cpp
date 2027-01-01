@@ -3281,3 +3281,19 @@ void NativeUfs::stop (IOService *provider)
   fMap.reset ();
   IOService::stop (provider);
 }
+
+/* Muyu iPadOS 27 bring-up: RamBlock's batched store read entry.  Sequential
+ * implementation on top of the single-run native_ufs_store_read() path. */
+struct NativeUfsStoreRun { uint64_t rel; uint32_t blocks; void *dst; };
+extern "C" int native_ufs_store_readv (const NativeUfsStoreRun *runs, uint32_t count)
+{
+  if (!gStoreRegionBlocks || !runs || !count || count > 16) return 0;
+  for (uint32_t i = 0; i < count; ++i) {
+    const NativeUfsStoreRun &r = runs[i];
+    if (!r.dst || !r.blocks || r.rel >= gStoreRegionBlocks || r.blocks > gStoreRegionBlocks - r.rel) return 0;
+  }
+  for (uint32_t i = 0; i < count; ++i) {
+    if (!native_ufs_store_read (runs[i].rel, runs[i].blocks, runs[i].dst)) return 0;
+  }
+  return 1;
+}
