@@ -82,7 +82,6 @@ zzzzzzzzzzzzzzzzzzzzzzzzzzzz-muyu-systemos-root-identity.patch
 uke-vfs-union-below-walk.patch
 uke-root-union-shutdown.patch
 uke-files-volume-trace.patch
-uke-files-union-view.patch
 uke-widget-volume-paths.patch
 uke-widget-file-identity.patch
 uke-widget-app-volume.patch
