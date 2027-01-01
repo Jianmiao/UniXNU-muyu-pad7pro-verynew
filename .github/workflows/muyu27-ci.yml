@@ -1,0 +1,169 @@
+name: muyu27-ci
+
+# Cloud build of the Xiaomi Pad 7 Pro (muyu) iPadOS 27.0.1 line on a GitHub-hosted
+# macOS runner. Nothing proprietary is committed: firmware inputs are fetched from
+# public mirrors at run time, and Apple-derived outputs leave the runner only as an
+# AES-256-CBC encrypted artifact.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: muyu27-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+  HOMEBREW_NO_ENV_HINTS: 1
+  CORE_REPO: UniXNU/UniXNU
+  CORE_REF: 6a8a3639b16b2bae452034e3701b03d8d9a4b111
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      UNIXNU_DEVICE: ${{ github.workspace }}/device
+    steps:
+      - name: Check out UniXNU core
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CORE_REPO }}
+          ref: ${{ env.CORE_REF }}
+          path: core
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Check out device repository (this fork)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: device
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Select Xcode and install host tools
+        run: |
+          set -euo pipefail
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)
+          test -n "$xcode"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          echo "XCODE_APP=$xcode" >> "$GITHUB_ENV"
+          brew install llvm lld mtools dtc cmake ninja pkgconf bison rustup zstd openssl@3 blacktop/tap/ipsw
+          if ! command -v unifdef >/dev/null; then
+            brew install unifdef
+            echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
+          fi
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          if [ -d "$(brew --prefix rustup)/bin" ]; then
+            echo "$(brew --prefix rustup)/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Report toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version || true
+          xcrun --sdk iphoneos --find mig || true
+          sw_vers
+          uname -m
+          df -h "$GITHUB_WORKSPACE"
+
+      - name: Stage proprietary firmware inputs
+        run: |
+          set -euo pipefail
+          FW="$UNIXNU_DEVICE/.cache/firmware"
+          mkdir -p "$FW/muyu-gpu" "$FW/muyu-video" "$FW/novatek"
+          curl -fsSL --retry 3 -o "$FW/muyu-gpu/gen71100_gmu.bin" https://raw.githubusercontent.com/Echo76945/unixnu-for-muyu/main/build-inputs/gen71100_gmu.bin
+          curl -fsSL --retry 3 -o "$FW/muyu-gpu/gen71100_sqe.fw" https://raw.githubusercontent.com/Echo76945/unixnu-for-muyu/main/build-inputs/gen71100_sqe.fw
+          curl -fsSL --retry 3 -o "$FW/muyu-gpu/gen71100_zap.mbn" https://raw.githubusercontent.com/Xiaomi-Pad-7-Pro-Resources/android_vendor_xiaomi_sm8635-common/lineage-24.0/proprietary/odm/firmware/gen71100_zap.mbn
+          curl -fsSL --retry 3 -o "$FW/muyu-video/vpu30_2v.mbn" https://raw.githubusercontent.com/Xiaomi-Pad-7-Pro-Resources/android_vendor_xiaomi_sm8635-common/lineage-24.0/proprietary/odm/firmware/vpu30_2v.mbn
+          curl -fsSL --retry 3 -o "$FW/novatek/novatek_nt36532_n81a_fw_csot.bin" https://raw.githubusercontent.com/map220v/nt36532e_win/603b0d2a8303ca95983bcf93be396a8c1a950d07/firmware/novatek_nt36532e_fw.bin
+          cd "$FW"
+          sha256sum -c <<'SUMS'
+          b6df660d109504dbea5a266910b037a33d893a11c6de52f524a5fd112008c401  muyu-gpu/gen71100_sqe.fw
+          435c7bac9a328b8a100df930b84b65b4d579e42be44785d0e60e3729291bb864  muyu-gpu/gen71100_gmu.bin
+          e645f798b270178fab1445cf791379fee648348ecec657dd24e8b030824c3946  muyu-gpu/gen71100_zap.mbn
+          f04346dddaf7c37cad14f7c5b5e34c43d7bbe9490641f16403fc3bea2361885a  muyu-video/vpu30_2v.mbn
+          358d7115e8be27926d57aaffbf2d0313edb810cc6b532869d17148fb00f918cd  novatek/novatek_nt36532_n81a_fw_csot.bin
+          SUMS
+
+      - name: Fetch dependencies
+        working-directory: core
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./unixnu fetch -D "$UNIXNU_DEVICE"
+          ./unixnu ipsw fetch -D "$UNIXNU_DEVICE"
+
+      - name: Configure
+        working-directory: core
+        run: ./unixnu defconfig muyu-gpu_defconfig -D "$UNIXNU_DEVICE"
+
+      - name: Build kernel
+        working-directory: core
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./unixnu build kernel -D "$UNIXNU_DEVICE"
+
+      - name: Collect outputs
+        if: always()
+        run: |
+          mkdir -p artifact
+          WORK="$GITHUB_WORKSPACE/core/out/muyu/ipados-27.0.1-24A446/muyu-gpu"
+          echo "WORK=$WORK"
+          ls -la "$GITHUB_WORKSPACE/core/out" || true
+          if [ -d "$WORK" ]; then
+            find "$WORK" -maxdepth 2 -type f | sort | head -80 || true
+            cp -R "$WORK/kernel" artifact/kernel 2>/dev/null || true
+            cp -R "$WORK/logs" artifact/logs 2>/dev/null || true
+          fi
+          ls -la artifact || true
+
+      - name: Encrypt kernel outputs
+        if: always()
+        env:
+          ARTIFACT_KEY: ${{ secrets.ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ARTIFACT_KEY" ]; then echo "ARTIFACT_KEY not set; skip encryption"; exit 0; fi
+          if [ ! -d artifact/kernel ] || [ -z "$(ls -A artifact/kernel 2>/dev/null)" ]; then echo "no kernel outputs to encrypt"; exit 0; fi
+          tar -C artifact -cf kernel.tar kernel
+          if [ -d artifact/logs ]; then tar -C artifact -rf kernel.tar logs; fi
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:ARTIFACT_KEY -in kernel.tar -out kernel.tar.enc
+          rm -rf artifact && mkdir artifact && mv kernel.tar.enc artifact/
+
+      - name: Upload encrypted kernel artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muyu27-kernel
+          path: artifact/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload text logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: muyu27-text-logs
+          path: |
+            core/out/muyu/ipados-27.0.1-24A446/muyu-gpu/logs/*.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Remove proprietary inputs
+        if: always()
+        run: |
+          rm -rf core/out/ipsw core/out/feeds device/.cache/firmware
+          rm -rf core/out/*/tree/.cache/firmware || true
