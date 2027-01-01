@@ -83,8 +83,6 @@ uke-vfs-union-below-walk.patch
 uke-root-union-shutdown.patch
 uke-files-volume-trace.patch
 uke-widget-volume-paths.patch
-uke-widget-file-identity.patch
-uke-widget-app-volume.patch
 uke-owner-boot-set-recheck.patch
 # Board driver segments __UNIXNU_EXEC/RO/RW for the QcomIris video decode driver.
 zzzz-uke-iris-kernel-segments.patch
