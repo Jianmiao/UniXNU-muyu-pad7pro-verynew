@@ -55,3 +55,26 @@ int native_aks_per_user_not_found(void) { return 0; }
 int native_aks_soft_screen_lock(void) { return 0; }
 void native_aks_call_detail(uint32_t selector, uint32_t scalar_in_count, uint64_t scalar_in0, int32_t result)
 { (void)selector; (void)scalar_in_count; (void)scalar_in0; (void)result; }
+
+/* The Wi-Fi probe module is omitted from the bring-up kernel to keep native
+ * text inside the 24A446 prelink layout. BootLog.c (weak attribute references)
+ * and LegacyDisplayProbe27 still name its counters and entry point; provide
+ * zeroed counters and a no-op probe so the fileset link resolves. */
+volatile uint32_t native_wifi_stats[29];
+volatile uint32_t native_wifi_pmic[472];
+volatile uint32_t native_wifi_ep[16];
+volatile uint32_t native_wifi_pon[12];
+volatile uint32_t native_wifi_cfg[32];
+volatile uint32_t native_wifi_chip[16];
+volatile uint32_t native_wifi_ldo[24];
+volatile uint32_t native_wifi_mhi[16];
+volatile uint32_t native_wifi_mhi_ms[8];
+volatile uint32_t native_wifi_aspm[6];
+char native_wifi_text[512][112];
+volatile uint32_t native_wifi_text_n;
+char native_wifi_note[128][112];
+volatile uint32_t native_wifi_note_n;
+struct nw_wifi_stats_like_stub { uint32_t stage, scans, frames, beacons, bss_seen; int last_err; };
+struct nw_wifi_stats_like_stub nw_wifi_stats;
+volatile uint64_t nw_wifi_where[4];
+void sheng_wifi_probe(void) {}
