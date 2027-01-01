@@ -789,24 +789,11 @@ for stem in ('QcomRpmh', 'QcomGlink', 'QcomQmp', 'QcomMdt', 'QcomSmem', 'QcomQrt
 compile_cpp(KITS / 'MuyuUsbSupport.cpp', USB_OUT / 'MuyuUsbSupport.o', '-I', str(KITS))
 usb_support_objects.append(USB_OUT / 'MuyuUsbSupport.o')
 
-# WiFi (WCN7850 on PCIe0): the mainline cfg80211/mac80211/ath12k runtime, the board's
-# power/PCIe/MSI/firmware bring-up and the Apple80211/WifiNet interface. The module is
-# built with the kernel's C flags through build-ath12k-wifi.py; ATH12K_WIFI_DIR names
-# the pinned checkout while the board has no local drivers/Ath12kWifi yet.
-WIFI = Path(os.environ.get('ATH12K_WIFI_DIR') or (ROOT / 'drivers/Ath12kWifi'))
-require((WIFI / 'include/nw_abi.h').exists(), 'Ath12kWifi module directory')
-WIFI_OUT = OUT / 'wifi'
-WIFI_OUT.mkdir(exist_ok=True)
-compile_cpp(KITS / 'WifiProbe.cpp', WIFI_OUT / 'WifiProbe.o', '-I', str(WIFI / 'include'), '-I', str(remoteproc), '-Oz')
-compile_cpp(KITS / 'WifiNet.cpp', WIFI_OUT / 'WifiNet.o', '-I', str(WIFI / 'include'), '-Oz')
-run([objcopy, '--remove-section=__DATA,__mod_init_func', '--globalize-symbol=__GLOBAL__sub_I_WifiNet.cpp',
-     WIFI_OUT / 'WifiNet.o', WIFI_OUT / 'WifiNet.late.o'])
-compile_probe(process_record, KITS / 'MhiBoot.c', WIFI_OUT / 'MhiBoot.o', ['-mgeneral-regs-only'])
-compile_probe(process_record, KITS / 'WifiMuyuStubs.c', WIFI_OUT / 'WifiMuyuStubs.o', ['-mgeneral-regs-only'])
-wifi_objects = [WIFI_OUT / 'WifiNet.late.o', WIFI_OUT / 'WifiProbe.o', WIFI_OUT / 'MhiBoot.o',
-                WIFI_OUT / 'WifiMuyuStubs.o']
-wifi_objects += [Path(line.split(' ', 1)[1]) for line in run(['python3', ROOT / 'scripts/build-ath12k-wifi.py', WIFI,
-                                                              WIFI_OUT / 'ath12k'], text=True).splitlines() if line.startswith('OBJ ')]
+# Wi-Fi (WCN7850) probe module is deliberately omitted from the bring-up kernel:
+# the native XNU text must fit the 24A446 prelink layout gap before root __DATA,
+# and the whole cfg80211/mac80211/ath12k probe exceeds the available 64 KiB.
+# Only weak_import callers reference it (LegacyDisplayProbe27 / BootLog diagnostics).
+wifi_objects = []
 
 
 
