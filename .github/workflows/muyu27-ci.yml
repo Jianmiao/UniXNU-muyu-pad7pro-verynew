@@ -153,6 +153,12 @@ jobs:
           path: pinned-adrenometal
           persist-credentials: false
 
+      - name: Stage the audited accelerator ABI header
+        run: |
+          mkdir -p AdrenoMetal
+          cp device/package/OriginalAcceleratorABI.h AdrenoMetal/OriginalAcceleratorABI.h
+          cp device/package/OriginalAcceleratorABI.h pinned-adrenometal/OriginalAcceleratorABI.h
+
       - name: Fetch dependencies
         working-directory: core
         env:
