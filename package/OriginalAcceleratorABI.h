@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: MIT
-// Copy of UniXNU drivers/AdrenoMetal/OriginalAcceleratorABI.h (MIT, NativeMetal contributors); that submodule is not part of
-// this board's tree. scripts/build-native-legacy-display.py places it where NativeAdrenoAccelerator.cpp's include finds it.
 #pragma once
-// Exact supplied iOS17 base, independently audited against its complete
-// original vtable and protected constructor/destructor bodies. No extra fields
-// or operational overrides beyond IOService. This declares a real ancestry;
-// no original class, method, vtable or metaclass is replaced.
 #include <IOKit/IOService.h>
+
+#if XNU_TARGET_OS_OSX
+class IOAccelerator : public IOService {
+ OSDeclareAbstractStructors(IOAccelerator)
+};
+#define NATIVE_ACCELERATOR_BASE IOAccelerator
+#else
 class IOAcceleratorES : public IOService {
  OSDeclareAbstractStructors(IOAcceleratorES)
 };
-static_assert(sizeof(IOService)==136 && sizeof(IOAcceleratorES)==136,"Qualified original accelerator base extent");
+#define NATIVE_ACCELERATOR_BASE IOAcceleratorES
+#endif
+
+static_assert(sizeof(IOService) == 136 && sizeof(NATIVE_ACCELERATOR_BASE) == 136,
+              "Qualified original accelerator base extent");
