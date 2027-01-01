@@ -129,6 +129,30 @@ jobs:
           path: sm7675-common
           persist-credentials: false
 
+      - name: Check out pinned GPU stack (GopFramebuffer / Adreno740 / AdrenoMetal)
+        uses: actions/checkout@v4
+        with:
+          repository: Allenwdk/GopFramebuffer
+          ref: 2848d67262707487eabdfc2eca4a84da49348bd2
+          path: pinned-gop
+          persist-credentials: false
+
+      - name: Check out pinned Adreno740
+        uses: actions/checkout@v4
+        with:
+          repository: Allenwdk/Adreno735
+          ref: 06c4c3a6fb54c528d3af46404232bd00719fdac4
+          path: pinned-adreno740
+          persist-credentials: false
+
+      - name: Check out pinned AdrenoMetal
+        uses: actions/checkout@v4
+        with:
+          repository: Allenwdk/AdrenoMetal
+          ref: 68c292a533f10e10342b73b18da6a78baa68b244
+          path: pinned-adrenometal
+          persist-credentials: false
+
       - name: Fetch dependencies
         working-directory: core
         env:
@@ -139,13 +163,13 @@ jobs:
 
       - name: Configure
         working-directory: core
-        run: ./unixnu defconfig muyu-gpu_defconfig -D "$UNIXNU_DEVICE" --local-module "kit:Sm8550Platform=$GITHUB_WORKSPACE/sm8550-common/kits/Sm8550Platform" --local-module "kit:Sm7675Platform=$GITHUB_WORKSPACE/sm7675-common/kits/Sm7675Platform"
+        run: ./unixnu defconfig muyu-gpu_defconfig -D "$UNIXNU_DEVICE" --local-module "kit:Sm8550Platform=$GITHUB_WORKSPACE/sm8550-common/kits/Sm8550Platform" --local-module "kit:Sm7675Platform=$GITHUB_WORKSPACE/sm7675-common/kits/Sm7675Platform" --local-module "driver:GopFramebuffer=$GITHUB_WORKSPACE/pinned-gop" --local-module "driver:Adreno740=$GITHUB_WORKSPACE/pinned-adreno740" --local-module "driver:AdrenoMetal=$GITHUB_WORKSPACE/pinned-adrenometal"
 
       - name: Build kernel
         working-directory: core
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: ./unixnu build kernel -D "$UNIXNU_DEVICE" --local-module "kit:Sm8550Platform=$GITHUB_WORKSPACE/sm8550-common/kits/Sm8550Platform" --local-module "kit:Sm7675Platform=$GITHUB_WORKSPACE/sm7675-common/kits/Sm7675Platform"
+        run: ./unixnu build kernel -D "$UNIXNU_DEVICE" --local-module "kit:Sm8550Platform=$GITHUB_WORKSPACE/sm8550-common/kits/Sm8550Platform" --local-module "kit:Sm7675Platform=$GITHUB_WORKSPACE/sm7675-common/kits/Sm7675Platform" --local-module "driver:GopFramebuffer=$GITHUB_WORKSPACE/pinned-gop" --local-module "driver:Adreno740=$GITHUB_WORKSPACE/pinned-adreno740" --local-module "driver:AdrenoMetal=$GITHUB_WORKSPACE/pinned-adrenometal"
 
       - name: Collect outputs
         if: always()
