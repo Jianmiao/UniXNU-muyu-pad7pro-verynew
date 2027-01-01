@@ -7,7 +7,7 @@ using the original launchd cache loader and detached signature verification.
 
 --- a/bsd/kern/kern_exec.c
 +++ b/bsd/kern/kern_exec.c
-@@ -8663,5 +8671,13 @@ native_gpu_addon_prepare(proc_t p, user_addr_t scratch)
+@@ -8663,4 +8671,12 @@ native_gpu_addon_prepare(proc_t p, user_addr_t scratch)
  	    "7570.iPadOS_17_Flat_Background-1024w-1366h@2x~ipad.ca/J120.png", &native_gpu_addon3_stage, &native_gpu_addon3_status);
 +	/* The signed icon-service launchd cache is installed by the owner addon. */
 +	static const char icon_xpc_source[] = "/private/var/ngpu/xpc";
@@ -20,4 +20,3 @@ using the original launchd cache loader and detached signature verification.
  	native_cryptex_os_view(p, scratch);
  	native_gestalt_cache_drop(p, scratch);
  	native_ls_store_drop(p, scratch);
- }
