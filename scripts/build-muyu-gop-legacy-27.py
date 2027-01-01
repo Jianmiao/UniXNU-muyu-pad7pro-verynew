@@ -797,70 +797,14 @@ wifi_objects = []
 
 
 
-# QcomIris VPU hardware decode + VideoToolbox paravirtualization (ported from reference/UniXNU-uke).
+# QcomIris VPU hardware decode / VideoToolbox objects are also omitted from the
+# bring-up kernel: they link into custom __UNIXNU_EXEC/__UNIXNU_RO/__UNIXNU_RW
+# segments which the pinned 24A446 XnuPrelink does not classify yet. The only
+# external caller is LegacyDisplayProbe27's uke_video_probe(), stubbed no-op in
+# BootLogStubs.c alongside the zeroed Wi-Fi counters.
 IRIS = ROOT / 'drivers/QcomIris'
 IRIS_LINUX = IRIS / 'deps/linux/drivers/media/platform/qcom/iris'
-IRIS_OUT = OUT / 'iris'
-IRIS_OUT.mkdir(exist_ok=True)
-require((IRIS_LINUX / 'iris_vpu_buffer.c').is_file(), 'QcomIris linux deps missing (drivers/QcomIris/tools/fetch-sources.py)')
-iris_flags = ('-Oz', '-I', str(IRIS / 'include'), '-I', str(IRIS / 'kernel'), '-I', str(IRIS / 'shim'),
-              '-I', str(IRIS_LINUX), '-I', str(ROOT / 'kits/ArmSmmu4K'), '-I', str(remoteproc))
-iris_c = [*sorted((IRIS / 'src').glob('*.c')), IRIS_LINUX / 'iris_vpu_buffer.c',
-          KITS / 'Sm7675VideoCc.c', KITS / 'Sm8550AppsSmmu.c']
-iris_cpp = [KITS / 'UkeVideoProbe.cpp', KITS / 'VideoToolboxProbe.cpp',
-            *(IRIS / 'kernel' / name for name in ('IrisMedia.cpp', 'VtHost.cpp', 'VtParavirt.cpp'))]
-for src in iris_c:
-    compile_probe(process_record, src, IRIS_OUT / (src.stem + '.o'), (*iris_flags, '-Wno-unused-parameter'))
-for src in iris_cpp:
-    compile_cpp(src, IRIS_OUT / (src.stem + '.o'), *iris_flags)
-run([objcopy, '--remove-section=__DATA,__mod_init_func', '--globalize-symbol=__GLOBAL__sub_I_VtParavirt.cpp',
-     IRIS_OUT / 'VtParavirt.o', IRIS_OUT / 'VtParavirt.late.o'])
-for name in ('Sm7675Scm.cpp', 'Sm7675RemoteProc.cpp'):
-    compile_cpp(remoteproc / name, IRIS_OUT / (Path(name).stem + '.o'), '-I', str(remoteproc), '-I', str(KITS))
-iris_objects = [IRIS_OUT / (src.stem + '.o') for src in iris_c]
-iris_objects += [IRIS_OUT / (src.stem + '.o') for src in iris_cpp[:-1]]
-iris_objects.append(IRIS_OUT / 'VtParavirt.late.o')
-iris_objects += [IRIS_OUT / n for n in ('Sm7675Scm.o', 'Sm7675RemoteProc.o')]
-# Board objects into the independent __UNIXNU_EXEC / __UNIXNU_RW mappings (see zzzz-uke-iris-kernel-segments.patch).
-for obj_path in iris_objects:
-    raw = bytearray(obj_path.read_bytes())
-    magic, cpu, _, kind, count = struct.unpack_from('<5I', raw)
-    require((magic, cpu, kind) == (0xfeedfacf, 0x0100000c, 1), f'{obj_path}: expected ARM64 Mach-O object')
-    at, moved, already_moved, changed = 32, 0, 0, False
-    for _ in range(count):
-        command, length = struct.unpack_from('<2I', raw, at)
-        if command == 0x19:
-            sections, = struct.unpack_from('<I', raw, at + 64)
-            for section in range(at + 72, at + 72 + 80 * sections, 80):
-                name = raw[section:section + 16].rstrip(b'\0')
-                segment = raw[section + 16:section + 32].rstrip(b'\0')
-                if (segment, name) == (b'__TEXT', b'__text'):
-                    raw[section + 16:section + 32] = b'__UNIXNU_EXEC'.ljust(16, b'\0')
-                    moved += 1
-                    changed = True
-                elif (segment, name) == (b'__UNIXNU_EXEC', b'__text'):
-                    already_moved += 1
-                elif segment == b'__DATA' and name in (b'__data', b'__bss', b'__common'):
-                    raw[section + 16:section + 32] = b'__UNIXNU_RW'.ljust(16, b'\0')
-                    changed = True
-        at += length
-    require(moved + already_moved == 1, f'{obj_path}: expected one compiled text section')
-    if changed:
-        obj_path.write_bytes(raw)
-video_device = Path(os.environ.get('UNIXNU_DEVICE', str(ROOT)))
-video_firmware_pin = tomllib.loads((video_device / 'board.toml').read_text(encoding='utf-8'))['video']['firmware']
-video_firmware = video_device / video_firmware_pin['path']
-require(video_firmware.is_file(), f'extract the muyu VPU firmware to {video_firmware}')
-require(video_firmware.stat().st_size == video_firmware_pin['bytes'] and sha(video_firmware) == video_firmware_pin['sha256'],
-        f'{video_firmware}: pinned firmware size or SHA-256 differs')
-video_asm = IRIS_OUT / 'video-firmware.S'
-video_asm.write_text('.section __UNIXNU_RO,__firmware\n.p2align 4\n'
-                     '.globl _uke_video_firmware, _uke_video_firmware_size\n_uke_video_firmware:\n'
-                     f'.incbin {json.dumps(str(video_firmware))}\n'
-                     '_uke_video_firmware_size:\n.long . - _uke_video_firmware\n')
-video_object = IRIS_OUT / 'video-firmware.o'
-run(['xcrun', 'clang', '-target', TRIPLE, '-isysroot', sdk, '-c', video_asm, '-o', video_object])
-iris_objects.append(video_object)
+iris_objects = []
 
 
 archive = OUT / 'libNativeLegacyDisplay.late.a'
