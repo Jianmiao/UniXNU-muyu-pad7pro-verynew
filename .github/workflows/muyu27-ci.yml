@@ -54,24 +54,50 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Select Xcode and install host tools
+      - name: Select Xcode
         run: |
           set -euo pipefail
           xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -n 1)
           test -n "$xcode"
           echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
           echo "XCODE_APP=$xcode" >> "$GITHUB_ENV"
-          # macos-26-intel already ships Homebrew llvm@20; current llvm/lld
-          # formulae have no Intel bottles and would compile from source for
-          # hours. Reuse llvm@20 and install only formulas that have an Intel
-          # bottle (lld@20, unifdef, dtc), never falling back to source builds.
+          xcodebuild -version
+
+      - name: Probe preinstalled LLVM
+        run: |
+          set -euo pipefail
+          brew --version
+          brew list --versions llvm@20 lld@20 dtc unifdef zstd openssl@3 || true
           llvm20="$(brew --prefix llvm@20)"
-          test -x "$llvm20/bin/llvm-objcopy"
-          for formula in lld@20 unifdef dtc; do
+          ls -la "$llvm20/bin" | grep -E 'lld|objcopy|nm|size|readelf' || true
+          xcrun --find ld64.lld || true
+
+      - name: Install lld@20 from Intel bottle
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          if ! brew list --versions lld@20 >/dev/null 2>&1; then
+            brew install --force-bottle --ignore-dependencies lld@20
+          fi
+          ls -la "$(brew --prefix lld@20)/bin"
+
+      - name: Install dtc and unifdef from Intel bottles
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          if ! brew list --versions libyaml >/dev/null 2>&1; then
+            brew install --force-bottle libyaml || brew install libyaml
+          fi
+          for formula in dtc unifdef; do
             if ! brew list --versions "$formula" >/dev/null 2>&1; then
-              brew install --force-bottle "$formula"
+              brew install --force-bottle --ignore-dependencies "$formula"
             fi
           done
+
+      - name: Wire LLVM/LLD paths
+        run: |
+          set -euo pipefail
+          llvm20="$(brew --prefix llvm@20)"
           opt="$(brew --prefix)/opt"
           ln -sfn "$llvm20" "$opt/llvm" || sudo ln -sfn "$llvm20" "$opt/llvm"
           ln -sfn "$(brew --prefix lld@20)" "$opt/lld" || sudo ln -sfn "$(brew --prefix lld@20)" "$opt/lld"
@@ -79,7 +105,6 @@ jobs:
           echo "$(brew --prefix lld@20)/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix dtc)/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
-          echo "LLVM=$llvm20" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Report toolchain
         run: |
