@@ -223,6 +223,54 @@ jobs:
         working-directory: core
         run: ./unixnu defconfig muyu-gpu_defconfig -D "$UNIXNU_DEVICE" --local-module "kit:Sm8550Platform=$GITHUB_WORKSPACE/sm8550-common/kits/Sm8550Platform" --local-module "kit:Sm7675Platform=$GITHUB_WORKSPACE/sm7675-common/kits/Sm7675Platform" --local-module "driver:GopFramebuffer=$GITHUB_WORKSPACE/pinned-gop" --local-module "driver:Adreno740=$GITHUB_WORKSPACE/pinned-adreno740" --local-module "driver:AdrenoMetal=$GITHUB_WORKSPACE/pinned-adrenometal"
 
+      - name: Bind reviewed 24A446 kernel imports in XnuPrelink
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          # The pinned XnuPrelink main (0ac448) predates two reviewed ABI identities
+          # needed by this board's 24A446 prelink. Pin them by original function bytes
+          # and native symbol name so the matcher binds instead of using panic stubs.
+          entries = [
+              {
+                  "original": "0xfffffe000b4424c4",
+                  "original_size": 16,
+                  "original_sha256": "b113410a1cd6adc823c24b2b23af585cd9c7ccbcec8e9219693fa20f7c417cc8",
+                  "native_symbol": "_IOLockAlloc",
+                  "evidence": "Loads the same IOLockGroup global as adjacent IOLockFree then tail-calls the typed mutex allocator; IOLocks.cpp IOLockAlloc, called by 24 kept kexts via __auth_got.",
+              },
+              {
+                  "original": "0xfffffe000b4bb63c",
+                  "original_size": 12,
+                  "original_sha256": "6240b6a6309c0e043e5ba016cc8eb9ee21d5247fabbea77e52c9cae3e90b0e38",
+                  "native_symbol": "__ZN18IOMemoryDescriptor8getFlagsEv",
+                  "evidence": "Exact 12-byte match (bti c; ldr w0, [x0, #0x20]; ret) with IOMemoryDescriptor::getFlags in IOMemoryDescriptor.cpp; called by IOUSBHostFamily.",
+              },
+          ]
+          candidates = [
+              Path('core/kits/XnuPrelink/fixtures/fileset-24A446-symbols.json'),
+              *Path('core').glob('out/*/*/*/tree/kits/XnuPrelink/fixtures/fileset-24A446-symbols.json'),
+          ]
+          seen = set()
+          hits = 0
+          for p in candidates:
+              if not p.is_file():
+                  continue
+              real = p.resolve()
+              if real in seen:
+                  continue
+              seen.add(real)
+              record = json.loads(p.read_text(encoding='utf-8-sig'))
+              have = {e['original'] for e in record['functions']}
+              for entry in entries:
+                  if entry['original'] not in have:
+                      record['functions'].append(entry)
+              p.write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+              hits += 1
+              print('patched XnuPrelink fixture:', p)
+          assert hits, 'no XnuPrelink fileset-24A446-symbols.json found'
+          PY
+
       - name: Build kernel
         working-directory: core
         env:
