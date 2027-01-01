@@ -86,3 +86,4 @@ uke-widget-volume-paths.patch
 uke-owner-boot-set-recheck.patch
 # Board driver segments __UNIXNU_EXEC/RO/RW for the QcomIris video decode driver.
 zzzz-uke-iris-kernel-segments.patch
+zzzzzzzzzzzzzzzzzzzzzzzzzzzz-muyu-psci-idle.patch
