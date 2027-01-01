@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 360
     env:
       UNIXNU_DEVICE: ${{ github.workspace }}/device
+      XNU_SOURCE_STORAGE_TABLES: userdata
     steps:
       - name: Check out UniXNU core
         uses: actions/checkout@v4
