@@ -60,7 +60,6 @@ zzzzzzzzzzzzzzzzzzzzz-muyu-gpu-iokit-phases.patch
 zzzzzzzzzzzzzzzzzzzzzz-muyu-gpu-pe-builtin-args.patch
 zzzzzzzzzzzzzzzzzzzzzzzz-muyu-gpu-iokit-preflight.patch
 zzzzzzzzzzzzzzzzzzzzzzzzz-muyu-wifi-launchd-cache.patch
-zzzzzzzzzzzzzzzzzzzzzzzzzz-muyu-wifi-association-event.patch
 # Uke parity (reference/UniXNU-uke patches/xnu-12377/zzzz-sheng-ipados27-bringup.patch, cpu_start):
 # secondaries start with the MMU off and read DRAM uncached; write ResetHandlerData, const_boot_args
 # and cpu_ttep back to the point of coherency so a secondary cannot start on a stale address space.
