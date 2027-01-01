@@ -198,6 +198,19 @@ jobs:
           cp device/package/OriginalAcceleratorABI.h AdrenoMetal/OriginalAcceleratorABI.h
           cp device/package/OriginalAcceleratorABI.h pinned-adrenometal/OriginalAcceleratorABI.h
 
+      - name: Drop duplicate boot probe objects from source-storage archive
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('core/scripts/build-sheng-source-storage.py')
+          s = p.read_text()
+          old = "('BootProcessProbe.c', 'BootUiTraceProbe.c', 'BootProcessWorker.c')"
+          new = "('BootProcessWorker.c',)"
+          assert s.count(old) == 1, 'source-storage probe list changed upstream'
+          p.write_text(s.replace(old, new))
+          print('patched: BootProcessProbe/BootUiTraceProbe come from libNativeLegacyDisplay.late.a')
+          PY
+
       - name: Fetch dependencies
         working-directory: core
         env:
